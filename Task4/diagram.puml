@@ -1,0 +1,59 @@
+@startuml
+!define TERRAFORM_COLOR #90EE90
+
+title Компонентная схема автоматизации развёртывания (Yandex Cloud)
+
+rectangle "Yandex Cloud" {
+    rectangle "VPC Network" as VPC {
+        rectangle "Subnet A (10.10.1.0/24)" as SubnetA {
+            rectangle "NAT Gateway (yandex_vpc_gateway)" as NATGateway TERRAFORM_COLOR
+            rectangle "Security Group (yandex_vpc_security_group)" as SG TERRAFORM_COLOR
+        }
+        rectangle "Subnet B (10.10.2.0/24)" as SubnetB
+    }
+
+    rectangle "Compute Instances" {
+        rectangle "VM: FinTech" as VM_FinTech TERRAFORM_COLOR {
+            rectangle "Boot Disk (50GB)" as Disk1 TERRAFORM_COLOR
+            rectangle "Secondary Disk (100GB)" as Disk2 TERRAFORM_COLOR
+        }
+        rectangle "VM: Клиники" as VM_Clinic TERRAFORM_COLOR {
+            rectangle "Boot Disk (50GB)" as Disk3 TERRAFORM_COLOR
+            rectangle "Secondary Disk (200GB)" as Disk4 TERRAFORM_COLOR
+        }
+        rectangle "VM: AI-сервисы" as VM_AI TERRAFORM_COLOR {
+            rectangle "Boot Disk (50GB)" as Disk5 TERRAFORM_COLOR
+            rectangle "Secondary Disk (150GB)" as Disk6 TERRAFORM_COLOR
+        }
+        rectangle "VM: Интеграции" as VM_Integration TERRAFORM_COLOR {
+            rectangle "Boot Disk (50GB)" as Disk7 TERRAFORM_COLOR
+            rectangle "Secondary Disk (100GB)" as Disk8 TERRAFORM_COLOR
+        }
+    }
+
+    rectangle "Object Storage (S3)" as S3 TERRAFORM_COLOR {
+        rectangle "Bucket: medical-media" as MediaBucket TERRAFORM_COLOR
+    }
+}
+
+rectangle "Terraform State" as State TERRAFORM_COLOR
+
+VPC --> SubnetA
+VPC --> SubnetB
+SubnetA --> NATGateway
+SubnetA --> SG
+VM_FinTech --> SubnetA
+VM_Clinic --> SubnetA
+VM_AI --> SubnetA
+VM_Integration --> SubnetA
+VM_FinTech --> MediaBucket : "доступ к снимкам"
+VM_AI --> MediaBucket : "чтение/запись"
+
+State --> VM_FinTech : "управляет"
+State --> VM_Clinic : "управляет"
+State --> VM_AI : "управляет"
+State --> VM_Integration : "управляет"
+State --> VPC : "управляет"
+State --> S3 : "управляет"
+
+@enduml
