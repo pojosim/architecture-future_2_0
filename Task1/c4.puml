@@ -10,14 +10,19 @@ System_Ext(equip, "Производители оборудования", "Тел
 
 Enterprise_Boundary(boundary, "Целевая архитектура") {
 
-    Container_Boundary(source_layer, "Слой источников") {
+    Container_Boundary(source_layer, "Слой источников / сервисов") {
         Container(dwh, "Legacy DWH", "Microsoft SQL 2008", "Хранилище исторических данных")
-        Container(fintech_core, "FinTech Core", "Go/Java", "Банковские транзакции, кредиты, счета (мастер системы)")
+        Container(fintech_core, "FinTech Core", "Go/Java", "Банковские транзакции, кредиты, счета (бизнес-логика)")
         Container(ai_services, "AI-сервисы диагностики", "Python", "Анализ медицинских данных, вероятности диагнозов")
+
     }
 
-    Container_Boundary(integration_layer, "Слой интеграции") {
-        Container(esb, "Kafka + Debezium", "Event Streaming", "CDC из Legacy DWH. Очереди событий для асинхронного обмена")
+    Container_Boundary(integration_layer, "Слой интеграции (Замена ESB)") {
+        Container(esb, "Kafka", "Event Streaming", "Очереди событий для асинхронного обмена. Маршрутизация (топики). DLQ")
+        Container(esb_streams, "Kafka Streams / Flink", "Stream processor", "Замена потоковых трансформаций")
+        Container(esb_batch, "Spark", "Batch processor", "Замена пакетных ETL")
+        Container(debezium, "Debezium", "Connector", "Замена Camel-коннекторов. CDC из Legacy DWH")
+        Container(workflow, "Camunda / Temporal", "Workflow engine", "Замена оркестрации в Camel (SAGA, Retries, Long processing)")
     }
 
     Container_Boundary(domain_layer, "Доменные озера данных") {
@@ -38,7 +43,7 @@ Enterprise_Boundary(boundary, "Целевая архитектура") {
     }
 }
 
-Rel(dwh, esb, "CDC стриминг изменений", "Debezium в реальном времени")
+Rel(dwh, debezium, "CDC стриминг изменений", "Debezium в реальном времени")
 Rel(fintech_core, esb, "Публикация событий транзакций", "Async")
 Rel(ai_services, esb, "Публикация признаков и результатов", "Async")
 
@@ -63,5 +68,9 @@ Rel(datawindow, clinic_lake, "Периодическое обновление а
 
 Rel(ai_services, media_store, "Чтение/Сохранение снимков", "REST")
 Rel(operator, media_store, "Загрузка снимков пациента", "REST")
+
+Rel(esb_streams, esb, "Чтение/запись топиков")
+Rel(esb_batch, esb, "Загрузка сырых данных")
+Rel(debezium, esb, "Загрузка сырых событий")
 
 @enduml
