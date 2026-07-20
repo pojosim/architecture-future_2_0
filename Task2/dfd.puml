@@ -1,0 +1,62 @@
+@startuml
+title Data Flow Diagram (уровень доменов)
+
+rectangle "Legacy DWH" as Legacy
+rectangle "FinTech" as FinTech
+rectangle "AI Services" as AIServices
+rectangle "Фарм. компании" as Pharma
+rectangle "Производители\nоборудования" as Equip
+
+rectangle "CDC Stream\n(Debezium+Kafka)" as CDC
+rectangle "Домен FinTech" as LoadFin
+rectangle "Домен Клиники" as LoadClinic
+rectangle "Домен AI" as LoadAI
+rectangle "API Gateway\n(авторизация, маршрутизация)" as Gateway
+rectangle "Семантический слой\n(композиция KPI)" as Semantic
+rectangle "Кэш быстрых отчётов\n(ClickHouse)" as Cache
+
+database "FinTech Lake" as FinLake
+database "Clinic Lake" as ClinicLake
+database "AI Lake" as AILake
+database "Медиа хранилище" as MediaStore
+
+rectangle "Операторы\nклиник" as Operators
+rectangle "Аналитики\nFinTech" as FinAnalysts
+rectangle "Руководство" as Mgmt
+
+Legacy --> CDC : "CDC (только изменения)"
+FinTech --> CDC : "Транзакции, кредиты"
+AIServices --> CDC : "Признаки, вероятности"
+AIServices --> MediaStore : "Чтение/запись снимков"
+
+Pharma --> Gateway : "Поставки, цены"
+Equip --> Gateway : "Телеметрия, логи"
+
+CDC --> LoadFin : "фин. события"
+CDC --> LoadClinic : "мед. факты"
+CDC --> LoadAI : "фичи моделей"
+
+LoadFin --> FinLake : "сохранение"
+LoadClinic --> ClinicLake : "сохранение"
+LoadAI --> AILake : "сохранение"
+
+Gateway --> LoadClinic : "поставки (инвентаризация)"
+Gateway --> LoadFin : "платежи от партнёров"
+
+FinLake <-- Semantic : "агрегаты выручки"
+ClinicLake <-- Semantic : "загрузка коек, оборот"
+AILake <-- Semantic : "точность моделей"
+
+FinLake <-- Cache : "ежечасные агрегаты"
+ClinicLake <-- Cache : "ежедневные агрегаты"
+
+Semantic --> Gateway : "KPI по запросу"
+Cache --> Gateway : "быстрые дашборды"
+
+Gateway --> Operators : "отчёт с правами доступа"
+Gateway --> FinAnalysts : "фин. отчёт"
+Gateway --> Mgmt : "дашборд руководителя"
+
+Operators --> MediaStore : "загрузка мед. изображений"
+
+@enduml

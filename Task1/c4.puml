@@ -1,0 +1,76 @@
+@startuml
+!include <C4/C4_Container.puml>
+
+Person(operator, "Оператор клиники", "Вводит первичные данные")
+Person(fin_analyst, "FinTech аналитик", "Работает с кредитами, транзакциями и финансовой отчётностью")
+Person(ceo, "Руководитель/BI-пользователь", "Смотрит сводные KPI по всем направлениям")
+
+System_Ext(pharma, "Фармацевтические компании", "Внешние партнёры")
+System_Ext(equip, "Производители оборудования", "Телеметрия и IoT-данные с мед. оборудования")
+
+Enterprise_Boundary(boundary, "Целевая архитектура") {
+
+    Container_Boundary(source_layer, "Слой источников / сервисов") {
+        Container(dwh, "Legacy DWH", "Microsoft SQL 2008", "Хранилище исторических данных")
+        Container(fintech_core, "FinTech Core", "Go/Java", "Банковские транзакции, кредиты, счета (бизнес-логика)")
+        Container(ai_services, "AI-сервисы диагностики", "Python", "Анализ медицинских данных, вероятности диагнозов")
+
+    }
+
+    Container_Boundary(integration_layer, "Слой интеграции (Замена ESB)") {
+        Container(esb, "Kafka", "Event Streaming", "Очереди событий для асинхронного обмена. Маршрутизация (топики). DLQ")
+        Container(esb_streams, "Kafka Streams / Flink", "Stream processor", "Замена потоковых трансформаций")
+        Container(esb_batch, "Spark", "Batch processor", "Замена пакетных ETL")
+        Container(debezium, "Debezium", "Connector", "Замена Camel-коннекторов. CDC из Legacy DWH")
+        Container(workflow, "Camunda / Temporal", "Workflow engine", "Замена оркестрации в Camel (SAGA, Retries, Long processing)")
+    }
+
+    Container_Boundary(domain_layer, "Доменные озера данных") {
+        Container(fintech_lake, "Домен: FinTech Lakehouse", "Delta Lake/Iceberg", "Финансовые факты, транзакции, кредитная история")
+        Container(clinic_lake, "Домен: Клиники Lakehouse", "Delta Lake/Iceberg", "Обезличенные метрики лечения, инвентаризация, персонал")
+        Container(ai_lake, "Домен: AI признаки Lakehouse", "Delta Lake/Iceberg", "Векторы эмбеддингов, результаты скоринга")
+        Container(media_store, "Медиа хранилище", "S3", "Снимки с мед. оборудования, истории болезней")
+    }
+
+    Container_Boundary(serving_layer, "Слой доступа (Портал самообслуживания)") {
+        Container(gateway, "API Gateway", "GraphQL / REST", "Единая точка входа для всех клиентов, маршрутизация и аутентификация")
+        Container(datawindow, "Витрина данных", "ClickHouse", "Предварительно агрегированные витрины для дашбордов")
+    }
+
+    Container_Boundary(presentation_layer, "Слой представления") {
+        Container(portal, "Портал самообслуживания", "React", "Визуальный конструктор отчётов")
+        Container(powerbi, "Power BI", "Дашборды", "Используется для кастомизированных управленческих отчётов")
+    }
+}
+
+Rel(dwh, debezium, "CDC стриминг изменений", "Debezium в реальном времени")
+Rel(fintech_core, esb, "Публикация событий транзакций", "Async")
+Rel(ai_services, esb, "Публикация признаков и результатов", "Async")
+
+Rel(esb, fintech_lake, "Загрузка фактов", "Streaming")
+Rel(esb, clinic_lake, "Загрузка фактов", "Streaming")
+Rel(esb, ai_lake, "Загрузка фичей", "Streaming")
+
+Rel(pharma, gateway, "Обмен данными о поставках/лекарствах", "HTTPS API")
+Rel(equip, esb, "Передача телеметрии", "MQTT/Kafka")
+
+Rel(operator, portal, "Формирование отчётов по клиникам", "HTTPS")
+Rel(fin_analyst, portal, "Формирование фин. отчётов и выписок", "HTTPS")
+Rel(ceo, powerbi, "Просмотр сводных KPI", "HTTPS")
+
+Rel(portal, gateway, "Запросы на построение отчётов", "GraphQL/REST")
+Rel(powerbi, gateway, "Запросы к витринам", "ODBC/REST")
+
+Rel(gateway, datawindow, "Мгновенные запросы к дашбордам", "SQL/API")
+
+Rel(datawindow, fintech_lake, "Периодическое обновление агрегатов", "REST")
+Rel(datawindow, clinic_lake, "Периодическое обновление агрегатов", "REST")
+
+Rel(ai_services, media_store, "Чтение/Сохранение снимков", "REST")
+Rel(operator, media_store, "Загрузка снимков пациента", "REST")
+
+Rel(esb_streams, esb, "Чтение/запись топиков")
+Rel(esb_batch, esb, "Загрузка сырых данных")
+Rel(debezium, esb, "Загрузка сырых событий")
+
+@enduml
